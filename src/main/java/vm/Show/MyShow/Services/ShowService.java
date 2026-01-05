@@ -2,9 +2,12 @@ package vm.Show.MyShow.Services;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import vm.Show.MyShow.DTO.RequestDTOs.ScreenRequestDTO;
 import vm.Show.MyShow.DTO.RequestDTOs.ShowRequestDTO;
 import vm.Show.MyShow.DTO.ResponseDTOs.ShowResponseDTO;
+import vm.Show.MyShow.Models.Screen;
 import vm.Show.MyShow.Models.Show;
+import vm.Show.MyShow.Repositories.ScreenRepository;
 import vm.Show.MyShow.Repositories.ShowRepository;
 
 import java.util.List;
@@ -14,6 +17,9 @@ import java.util.stream.Collectors;
 public class ShowService {
     @Autowired
     public ShowRepository showRepository;
+    @Autowired
+    public ScreenRepository screenRepository;
+
 
     private ShowResponseDTO convertToDTO(Show show) {
         ShowResponseDTO dto = new ShowResponseDTO();
@@ -22,16 +28,25 @@ public class ShowService {
         dto.setScreenId(show.getScreenId());
         dto.setStartTime(show.getStartTime());
         dto.setEndTime(show.getEndTime());
+        dto.setSeats(show.getSeats());
         return dto;
     }
     public ShowResponseDTO addShow(ShowRequestDTO dto) {
         // Validate no conflicting show times for this screen (implement conflict check method)
+        Screen screen = screenRepository.findById(dto.getScreenId())
+                .orElseThrow(()->new RuntimeException("Screen not found with ID: " + dto.getScreenId()));
+
 
         Show show = new Show();
         show.setMovieId(dto.getMovieId());
         show.setScreenId(dto.getScreenId());
         show.setStartTime(dto.getStartTime());
         show.setEndTime(dto.getEndTime());
+
+        if(screen.getSeatLayout() == null){
+            throw new RuntimeException("The selected screen has no seats defined!");
+        }
+        show.setSeats(screen.getSeatLayout());
         Show saved = showRepository.save(show);
         return convertToDTO(saved);
     }

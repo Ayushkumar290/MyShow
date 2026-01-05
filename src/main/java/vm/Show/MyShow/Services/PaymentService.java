@@ -22,7 +22,7 @@ public class PaymentService {
     @Value("${razorpay.key.secret}")
     private String keySecret;
 
-    public String createOrder(int amount) throws RazorpayException {
+    public String createOrder(double amount) throws RazorpayException {
         JSONObject orderRequest = new JSONObject();
 
         orderRequest.put("Amount" ,amount*100);

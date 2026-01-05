@@ -7,6 +7,7 @@ import lombok.Setter;
 import org.springframework.data.annotation.Id;
 
 import java.time.Instant;
+import java.util.List;
 
 @Getter
 @Setter
@@ -25,6 +26,8 @@ public class Show {
 
     @NotNull
     private Instant endTime;
+
+    private List<Seat> seats;
 
 
 }

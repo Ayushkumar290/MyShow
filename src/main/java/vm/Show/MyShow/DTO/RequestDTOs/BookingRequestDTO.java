@@ -10,6 +10,8 @@
     @Getter
     @Setter
     public class BookingRequestDTO {
+
+
         @NotBlank
         private String showId;
 

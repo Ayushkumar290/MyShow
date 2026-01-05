@@ -4,9 +4,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import vm.Show.MyShow.DTO.RequestDTOs.ScreenRequestDTO;
 import vm.Show.MyShow.DTO.ResponseDTOs.ScreenResponseDTO;
+import vm.Show.MyShow.Enum.SeatStatus;
+import vm.Show.MyShow.Enum.SeatType;
 import vm.Show.MyShow.Models.Screen;
+import vm.Show.MyShow.Models.Seat;
 import vm.Show.MyShow.Repositories.ScreenRepository;
 
+import javax.swing.*;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -17,33 +22,41 @@ public class ScreenService {
     @Autowired
     private ScreenRepository screenRepository;
 
-    private ScreenResponseDTO convertToDTO(Screen screen) {
-        ScreenResponseDTO dto = new ScreenResponseDTO();
-        dto.setId(screen.getId());
-        dto.setName(screen.getName());
-        dto.setTotalSeats(screen.getTotalSeats());
-        return dto;
-    }
 
-    public ScreenResponseDTO addScreen(ScreenRequestDTO  dto) {
+    public Screen addScreen(ScreenRequestDTO  dto) {
         Screen screen = new Screen();
         screen.setName(dto.getName());
-        screen.setTotalSeats(dto.getTotalSeats());
-        Screen saved = screenRepository.save(screen);
-        return convertToDTO(saved);
+
+        List<Seat> layout = generateSeatLayout(
+                dto.getTotalRows(),
+                dto.getTotalColumns(),
+                dto.getDefaultPrice()
+        );
+        screen.setSeatLayout(layout);
+
+        return screenRepository.save(screen);
     }
+    private List<Seat>  generateSeatLayout(int rows,int col, double price){
+        List<Seat> seats = new ArrayList<>();
+        for(int i = 0 ; i < rows; i++){
+            char rowLabel   = (char)('A' +i);
 
-    public List<ScreenResponseDTO> getAllScreens() {
-        return screenRepository.findAll().stream()
-                .map(this::convertToDTO)
-                .collect(Collectors.toList());
-    }
+            for(int j = 0;j < col;j++ ){
+                String seatNumber = "" + rowLabel +j;
+                Seat seat = new Seat();
+                seat.setSeatNumber(seatNumber);
+                seat.setRow(String.valueOf(rowLabel));
+                seat.setNumber(j);
+                seat.setPrice(price);
+                seat.setStatus(SeatStatus.AVAILABLE);
+                seat.setType(SeatType.REGULAR);
+                seats.add(seat);
 
 
-    public ScreenResponseDTO getScreenById(String id) {
-        Screen screen = screenRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Screen not found"));
-        return convertToDTO(screen);
+            }
+
+        }
+        return seats;
     }
 
     public ScreenResponseDTO updateScreen(String id, ScreenRequestDTO dto) {

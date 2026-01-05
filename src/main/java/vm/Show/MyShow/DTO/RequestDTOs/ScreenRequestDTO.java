@@ -12,7 +12,16 @@ public class ScreenRequestDTO {
     @NotBlank
     private String name;
 
-    @NotNull
-    @Min(1)
-    private Integer totalSeats;
+    @NotNull(message = "Total rows is required")
+    @Min(value = 1, message = "Must have at least 1 row")
+    private Integer totalRows; // e.g., 10 (Rows A to J)
+
+    @NotNull(message = "Total columns is required")
+    @Min(value = 1, message = "Must have at least 1 column")
+    private Integer totalColumns; // e.g., 12 (Seats 1 to 12)
+
+    @NotNull(message = "Default seat price is required")
+    @Min(value = 0, message = "Price cannot be negative")
+    private Double defaultPrice;
+
 }

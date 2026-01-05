@@ -1,5 +1,6 @@
 package vm.Show.MyShow.Controllers;
 
+import com.razorpay.RazorpayException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -32,7 +33,7 @@ public class BookingController {
 
 
     @PostMapping("/create")
-    public ResponseEntity<BookingResponseDTO> createBooking(@RequestBody BookingRequestDTO bookingRequest) {
+    public ResponseEntity<BookingResponseDTO> createBooking(@RequestBody BookingRequestDTO bookingRequest) throws RazorpayException {
         BookingResponseDTO response = bookingService.createBooking(bookingRequest);
         return ResponseEntity.ok(response);
     }

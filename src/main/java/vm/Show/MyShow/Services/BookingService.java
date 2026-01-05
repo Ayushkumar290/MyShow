@@ -1,14 +1,21 @@
 package vm.Show.MyShow.Services;
 
+import com.razorpay.RazorpayException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import vm.Show.MyShow.DTO.PaymentDTO.PaymentOrderDTO;
 import vm.Show.MyShow.DTO.RequestDTOs.BookingRequestDTO;
 import vm.Show.MyShow.DTO.ResponseDTOs.BookingResponseDTO;
 import vm.Show.MyShow.Enum.BookingStatus;
+import vm.Show.MyShow.Enum.SeatStatus;
 import vm.Show.MyShow.Models.Booking;
+import vm.Show.MyShow.Models.Seat;
+import vm.Show.MyShow.Models.Show;
 import vm.Show.MyShow.Repositories.BookingRepository;
+import vm.Show.MyShow.Repositories.ShowRepository;
 
 
 import java.time.Instant;
@@ -22,14 +29,17 @@ public class BookingService {
 
     @Autowired
     private BookingRepository bookingRepository;
-
+    @Autowired
+    private  PaymentService paymentService;
+    @Autowired
+    private ShowRepository showRepository;
     private BookingResponseDTO convertToResponseDTO(Booking booking) {
         BookingResponseDTO dto = new BookingResponseDTO();
         dto.setId(booking.getId());
         dto.setUserId(booking.getUserId());
         dto.setShowId(booking.getShowId());
         dto.setSeatNumbers(booking.getSeatNumbers());
-        dto.setStatus(String.valueOf(BookingStatus.valueOf(booking.getStatus().name().toUpperCase())));
+        dto.setStatus(booking.getStatus().name());
         dto.setBookingTime(booking.getBookingTime());
         return dto;
     }
@@ -53,8 +63,8 @@ public class BookingService {
                 .orElseThrow(() -> new RuntimeException("Booking not found"));
         return convertToResponseDTO(booking);
     }
-
-    public BookingResponseDTO createBooking(BookingRequestDTO bookingRequest){
+    @Transactional
+    public BookingResponseDTO createBooking(BookingRequestDTO bookingRequest) throws RazorpayException {
         List<String> seatsToBook = bookingRequest.getSeatNumbers();
         String showId = bookingRequest.getShowId();
         String userId = getUserId();
@@ -63,14 +73,34 @@ public class BookingService {
         if(!locked){
             throw new RuntimeException("One  or more seats are already booked or locked.");
         }
+        Show show = showRepository.findById(showId)
+                .orElseThrow(() -> new RuntimeException("Show not found"));
+        List<Seat> showSeats = show.getSeats();
+        for(String seatNum : seatsToBook){
+            showSeats.stream()
+                    .filter(s->s.getSeatNumber().equals(seatNum))
+                    .findFirst()
+                    .ifPresent(s->{
+                        if (s.getStatus() == SeatStatus.BOOKED){
+                            throw new RuntimeException("Seat " + seatNum + " is already permanently booked!");
+                        }
+                        s.setStatus(SeatStatus.BOOKED);
+                    });
+        }
+        show.setSeats(showSeats);
+        showRepository.save(show);
 
         Booking booking = new Booking();
         booking.setUserId(userId);
         booking.setShowId(showId);
         booking.setSeatNumbers(seatsToBook);
-        booking.setStatus(BookingStatus.CONFIRMED);
+        booking.setStatus(BookingStatus.PENDING_PAYMENT);
         booking.setBookingTime(Instant.now());
         Booking savedBooking =  bookingRepository.save(booking);
+
+        double totalAmount = calculateTotalAmount(show, seatsToBook);
+
+        paymentService.createOrder(totalAmount);
 
         seatLockRedisService.unlockSeats(showId,seatsToBook,userId);
 
@@ -78,6 +108,12 @@ public class BookingService {
 
     }
 
+    private double calculateTotalAmount(Show show, List<String> seatsToBook) {
+        double pricePerSeat = show.getSeats().getFirst().getPrice();
+        return seatsToBook.size() * pricePerSeat;
+    }
+
+    @Transactional
     public BookingResponseDTO cancelBooking(String bookingId){
         Booking booking = bookingRepository.findById(bookingId)
                 .orElseThrow(() -> new RuntimeException("Booking not found"));
@@ -87,6 +123,18 @@ public class BookingService {
         }
         booking.setStatus(BookingStatus.CANCELLED);
         bookingRepository.save(booking);
+
+        Show show = showRepository.findById(booking.getShowId())
+                .orElseThrow(() -> new RuntimeException("Show not found"));
+        List<Seat> showSeats = show.getSeats();
+        for (String seatNum : booking.getSeatNumbers()) {
+            showSeats.stream()
+                    .filter(s -> s.getSeatNumber().equals(seatNum))
+                    .findFirst()
+                    .ifPresent(s -> s.setStatus(SeatStatus.AVAILABLE)); // Mark as Available
+        }
+        show.setSeats(showSeats);
+        showRepository.save(show);
 
         seatLockRedisService.unlockSeats(booking.getShowId(), booking.getSeatNumbers(),booking.getUserId());
 
