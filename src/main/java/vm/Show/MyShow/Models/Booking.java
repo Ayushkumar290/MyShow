@@ -31,4 +31,7 @@ public class Booking {
 
     @NotNull
     private Instant bookingTime;
+
+    @NotNull
+    private String razorpayOrderId;
 }

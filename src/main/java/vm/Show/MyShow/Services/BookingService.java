@@ -7,6 +7,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vm.Show.MyShow.DTO.PaymentDTO.PaymentOrderDTO;
+import vm.Show.MyShow.DTO.PaymentDTO.PaymentVarificationDTO;
 import vm.Show.MyShow.DTO.RequestDTOs.BookingRequestDTO;
 import vm.Show.MyShow.DTO.ResponseDTOs.BookingResponseDTO;
 import vm.Show.MyShow.Enum.BookingStatus;
@@ -64,7 +65,7 @@ public class BookingService {
         return convertToResponseDTO(booking);
     }
     @Transactional
-    public BookingResponseDTO createBooking(BookingRequestDTO bookingRequest) throws RazorpayException {
+    public PaymentOrderDTO createBooking(BookingRequestDTO bookingRequest) throws RazorpayException {
         List<String> seatsToBook = bookingRequest.getSeatNumbers();
         String showId = bookingRequest.getShowId();
         String userId = getUserId();
@@ -75,8 +76,57 @@ public class BookingService {
         }
         Show show = showRepository.findById(showId)
                 .orElseThrow(() -> new RuntimeException("Show not found"));
+
+
+
+        Booking booking = new Booking();
+        booking.setUserId(userId);
+        booking.setShowId(showId);
+        booking.setSeatNumbers(seatsToBook);
+        booking.setStatus(BookingStatus.PENDING_PAYMENT);
+        booking.setBookingTime(Instant.now());
+        Booking savedBooking =  bookingRepository.save(booking);
+
+        double totalAmount = calculateTotalAmount(show, seatsToBook);
+
+        String OrderId =  paymentService.createOrder(savedBooking.getId(),totalAmount);
+        savedBooking.setRazorpayOrderId(OrderId);
+        bookingRepository.save(savedBooking);
+
+        PaymentOrderDTO response = new PaymentOrderDTO();
+        response.setBookingId(savedBooking.getId());
+        response.setRazorpayOrderId(OrderId);
+        response.setAmount(totalAmount);
+        response.setCurrency("INR");
+        return response;
+
+
+    }
+
+    private double calculateTotalAmount(Show show, List<String> seatsToBook) {
+        double pricePerSeat = show.getSeats().getFirst().getPrice();
+        return seatsToBook.size() * pricePerSeat;
+    }
+
+    @Transactional
+    public BookingResponseDTO confirmBooking(PaymentVarificationDTO paymentDetails) throws RazorpayException {
+
+        boolean isValid = paymentService.verifyPayment(
+                paymentDetails.getRazorpayOrderId(),
+                paymentDetails.getRazorpayPaymentId(),
+                paymentDetails.getRazorpaySignature()
+        );
+
+        if(!isValid){
+            throw new RuntimeException("Payment Verification Failed");
+        }
+
+        Booking booking = bookingRepository.findById(paymentDetails.getBookingId())
+                .orElseThrow(() -> new RuntimeException("Booking not found"));
+
+        Show show = showRepository.findById(booking.getShowId()).get();
         List<Seat> showSeats = show.getSeats();
-        for(String seatNum : seatsToBook){
+        for(String seatNum : booking.getSeatNumbers()){
             showSeats.stream()
                     .filter(s->s.getSeatNumber().equals(seatNum))
                     .findFirst()
@@ -89,28 +139,12 @@ public class BookingService {
         }
         show.setSeats(showSeats);
         showRepository.save(show);
+        booking.setStatus(BookingStatus.CONFIRMED);
+        Booking savedBooking = bookingRepository.save(booking);
 
-        Booking booking = new Booking();
-        booking.setUserId(userId);
-        booking.setShowId(showId);
-        booking.setSeatNumbers(seatsToBook);
-        booking.setStatus(BookingStatus.PENDING_PAYMENT);
-        booking.setBookingTime(Instant.now());
-        Booking savedBooking =  bookingRepository.save(booking);
-
-        double totalAmount = calculateTotalAmount(show, seatsToBook);
-
-        paymentService.createOrder(totalAmount);
-
-        seatLockRedisService.unlockSeats(showId,seatsToBook,userId);
+        seatLockRedisService.unlockSeats(booking.getShowId(),booking.getSeatNumbers(), booking.getUserId());
 
         return convertToResponseDTO(savedBooking);
-
-    }
-
-    private double calculateTotalAmount(Show show, List<String> seatsToBook) {
-        double pricePerSeat = show.getSeats().getFirst().getPrice();
-        return seatsToBook.size() * pricePerSeat;
     }
 
     @Transactional

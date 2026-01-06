@@ -40,8 +40,11 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/movies/**", "/api/shows/**").permitAll()
 
                         // PUBLIC: login, signup, refresh, and payment webhooks
-                        .requestMatchers("/api/users/signup", "/api/users/login",
-                                "/api/users/refresh", "/api/razorpay/webhook/**").permitAll()
+                        .requestMatchers(
+                                "/api/users/signup",
+                                "/api/users/login",
+                                "/api/users/refresh",
+                                "/api/webhook/**").permitAll()
 
                         // ADMIN-only for modifying movies
                         // NOTE: You need to add more admin paths here (e.g., /api/admin/**)

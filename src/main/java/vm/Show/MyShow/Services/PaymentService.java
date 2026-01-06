@@ -17,24 +17,23 @@ public class PaymentService {
     @Autowired
     private RazorpayClient razorpayClient;
 
-    private Booking booking;
 
     @Value("${razorpay.key.secret}")
     private String keySecret;
 
-    public String createOrder(double amount) throws RazorpayException {
+    public String createOrder(String bookingId,double amount) throws RazorpayException {
         JSONObject orderRequest = new JSONObject();
 
-        orderRequest.put("Amount" ,amount*100);
-        orderRequest.put("Currency","INR");
-        orderRequest.put("receipt",booking.getId());
+        orderRequest.put("amount" ,amount*100);
+        orderRequest.put("currency","INR");
+        orderRequest.put("receipt",bookingId);
 
         Order order = razorpayClient.orders.create(orderRequest);
-        return order.toString();
+        return order.get("id");
 
     }
 
-    public boolean veriftPayment(String orderId,String paymentId,String signature) throws RazorpayException {
+    public boolean verifyPayment(String orderId,String paymentId,String signature) throws RazorpayException {
         JSONObject options = new JSONObject();
         options.put("razorpay_order_id", orderId);
         options.put("razorpay_payment_id", paymentId);

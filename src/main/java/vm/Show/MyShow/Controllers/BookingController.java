@@ -4,6 +4,8 @@ import com.razorpay.RazorpayException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import vm.Show.MyShow.DTO.PaymentDTO.PaymentOrderDTO;
+import vm.Show.MyShow.DTO.PaymentDTO.PaymentVarificationDTO;
 import vm.Show.MyShow.DTO.RequestDTOs.BookingRequestDTO;
 import vm.Show.MyShow.DTO.ResponseDTOs.BookingResponseDTO;
 
@@ -33,14 +35,36 @@ public class BookingController {
 
 
     @PostMapping("/create")
-    public ResponseEntity<BookingResponseDTO> createBooking(@RequestBody BookingRequestDTO bookingRequest) throws RazorpayException {
-        BookingResponseDTO response = bookingService.createBooking(bookingRequest);
-        return ResponseEntity.ok(response);
+    public ResponseEntity<PaymentOrderDTO> createBooking(@RequestBody BookingRequestDTO bookingRequest) {
+        try {
+            PaymentOrderDTO response = bookingService.createBooking(bookingRequest);
+            return ResponseEntity.ok(response);
+        } catch (RazorpayException e) {
+            return ResponseEntity.internalServerError().build();
+        }
+        catch (RuntimeException e){
+            return ResponseEntity.badRequest().build();
+        }
+    }
+    @PostMapping("/confirm")
+    public ResponseEntity<BookingResponseDTO> confirmBooking(@RequestBody PaymentVarificationDTO paymentDetails)  {
+        try {
+            BookingResponseDTO responseDTO = bookingService.confirmBooking(paymentDetails);
+            return ResponseEntity.ok(responseDTO);
+        } catch (RazorpayException e) {
+            return ResponseEntity.status(500).body(null);
+        }catch (RuntimeException e){
+            return ResponseEntity.status(400).body(null);
+        }
     }
 
-    @PutMapping("/{id}/cancel")
+    @PutMapping("/cancel/{bookingId}")
     public ResponseEntity<BookingResponseDTO> cancelBooking(@PathVariable String id) {
-        BookingResponseDTO cancelledBooking = bookingService.cancelBooking(id);
-        return ResponseEntity.ok(cancelledBooking);
+        try {
+            BookingResponseDTO cancelledBooking = bookingService.cancelBooking(id);
+            return ResponseEntity.ok(cancelledBooking);
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().build();
+        }
     }
 }
