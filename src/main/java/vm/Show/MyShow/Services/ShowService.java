@@ -5,7 +5,9 @@ import org.springframework.stereotype.Service;
 import vm.Show.MyShow.DTO.RequestDTOs.ScreenRequestDTO;
 import vm.Show.MyShow.DTO.RequestDTOs.ShowRequestDTO;
 import vm.Show.MyShow.DTO.ResponseDTOs.ShowResponseDTO;
+import vm.Show.MyShow.Enum.SeatStatus;
 import vm.Show.MyShow.Models.Screen;
+import vm.Show.MyShow.Models.Seat;
 import vm.Show.MyShow.Models.Show;
 import vm.Show.MyShow.Repositories.ScreenRepository;
 import vm.Show.MyShow.Repositories.ShowRepository;
@@ -43,10 +45,24 @@ public class ShowService {
         show.setStartTime(dto.getStartTime());
         show.setEndTime(dto.getEndTime());
 
-        if(screen.getSeatLayout() == null){
+        if(screen.getSeatLayout() == null || screen.getSeatLayout().isEmpty()){
             throw new RuntimeException("The selected screen has no seats defined!");
         }
-        show.setSeats(screen.getSeatLayout());
+        List<Seat> showSeats = screen.getSeatLayout().stream()
+                        .map(seat->{
+                            Seat newSeat = new Seat(seat);
+
+                            if(seat.getStatus()!= SeatStatus.AVAILABLE){
+                                newSeat.setStatus(SeatStatus.BLOCKED);
+                            }else {
+                                newSeat.setStatus(SeatStatus.AVAILABLE);
+                            }
+                            return newSeat;
+
+                        })
+                                .collect(Collectors.toList());
+        show.setSeats(showSeats);
+
         Show saved = showRepository.save(show);
         return convertToDTO(saved);
     }

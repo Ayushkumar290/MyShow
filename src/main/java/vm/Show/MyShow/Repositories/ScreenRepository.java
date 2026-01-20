@@ -7,4 +7,5 @@ import vm.Show.MyShow.Models.Screen;
 @Repository
 public interface ScreenRepository extends MongoRepository<Screen,String> {
 
+
 }

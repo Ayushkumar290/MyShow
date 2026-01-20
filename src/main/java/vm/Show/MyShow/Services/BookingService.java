@@ -21,6 +21,8 @@ import vm.Show.MyShow.Repositories.ShowRepository;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
@@ -104,8 +106,21 @@ public class BookingService {
     }
 
     private double calculateTotalAmount(Show show, List<String> seatsToBook) {
-        double pricePerSeat = show.getSeats().getFirst().getPrice();
-        return seatsToBook.size() * pricePerSeat;
+        Map<String,Seat> seatMap = show.getSeats().stream()
+                .collect(Collectors.toMap(Seat::getSeatNumber, Function.identity()));
+        double total = 0;
+        for(String seatNum: seatsToBook){
+            Seat seat = seatMap.get(seatNum);
+            if(seat == null){
+                throw new RuntimeException("Seat " + seatNum + " does not exist in this show.");
+            }
+            if(seat.getStatus() == SeatStatus.BOOKED){
+                throw new RuntimeException("Seat " + seatNum + " is already booked.");
+            }
+            total = total + seat.getPrice();
+        }
+
+        return total;
     }
 
     @Transactional

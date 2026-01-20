@@ -10,11 +10,8 @@ import vm.Show.MyShow.Models.Screen;
 import vm.Show.MyShow.Models.Seat;
 import vm.Show.MyShow.Repositories.ScreenRepository;
 
-import javax.swing.*;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
-import java.util.stream.Collectors;
 
 @Service
 public class ScreenService {
@@ -22,8 +19,35 @@ public class ScreenService {
     @Autowired
     private ScreenRepository screenRepository;
 
+    public ScreenResponseDTO convertToDto(Screen screen){
 
-    public Screen addScreen(ScreenRequestDTO  dto) {
+        ScreenResponseDTO dto = new ScreenResponseDTO();
+        dto.setId(screen.getId());
+        dto.setName(screen.getName());
+
+        if(screen.getSeatLayout() != null && !screen.getSeatLayout().isEmpty()) {
+           int maxRowChar = screen.getSeatLayout().stream()
+                   .mapToInt(s->s.getRow().charAt(0))
+                   .max()
+                   .orElse('A');
+
+           int maxColChar = screen.getSeatLayout().stream()
+                   .mapToInt(Seat::getNumber)
+                   .max()
+                   .orElse(0);
+           dto.setTotalRows(maxRowChar - 'A' +1);
+           dto.setTotalColumns(maxColChar);
+           dto.setSeatLayout(screen.getSeatLayout());
+
+        }else{
+            dto.setTotalRows(0);
+            dto.setTotalColumns(0);
+            dto.setSeatLayout(new ArrayList<>());
+        }
+        return dto;
+    }
+
+    public ScreenResponseDTO addScreen(ScreenRequestDTO  dto) {
         Screen screen = new Screen();
         screen.setName(dto.getName());
 
@@ -32,16 +56,16 @@ public class ScreenService {
                 dto.getTotalColumns(),
                 dto.getDefaultPrice()
         );
-        screen.setSeatLayout(layout);
+        Screen savedScreen = screenRepository.save(screen);
 
-        return screenRepository.save(screen);
+        return convertToDto(savedScreen);
     }
     private List<Seat>  generateSeatLayout(int rows,int col, double price){
         List<Seat> seats = new ArrayList<>();
         for(int i = 0 ; i < rows; i++){
             char rowLabel   = (char)('A' +i);
 
-            for(int j = 0;j < col;j++ ){
+            for(int j = 1;j <= col;j++ ){
                 String seatNumber = "" + rowLabel +j;
                 Seat seat = new Seat();
                 seat.setSeatNumber(seatNumber);
@@ -63,9 +87,32 @@ public class ScreenService {
         Screen screen = screenRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Screen not found"));
         screen.setName(dto.getName());
-        screen.setTotalSeats(dto.getTotalSeats());
+        int currentRows = 0;
+        int currentCols = 0;
+
+        // calculate current dimensions using the same logic as convertToDto
+
+        if (screen.getSeatLayout() != null && !screen.getSeatLayout().isEmpty()) {
+            int maxRowChar = screen.getSeatLayout().stream()
+                    .mapToInt(s -> s.getRow().charAt(0)).max().orElse('A');
+            currentRows = maxRowChar - 'A' + 1;
+
+            currentCols = screen.getSeatLayout().stream()
+                    .mapToInt(Seat::getNumber).max().orElse(0);
+        }
+
+        if (dto.getTotalRows() != currentRows || dto.getTotalColumns() != currentCols) {
+            List<Seat> newLayout = generateSeatLayout(
+                    dto.getTotalRows(),
+                    dto.getTotalColumns(),
+                    dto.getDefaultPrice()
+            );
+            screen.setSeatLayout(newLayout);
+        }
+
         Screen updated = screenRepository.save(screen);
-        return convertToDTO(updated);
+        return convertToDto(updated);
+
     }
 
     public void deleteScreen(String id) {

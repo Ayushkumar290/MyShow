@@ -22,16 +22,6 @@ public class ScreenController {
         return ResponseEntity.ok(screenService.addScreen(dto));
     }
 
-    @GetMapping
-    public ResponseEntity<List<ScreenResponseDTO>> getAllScreens() {
-        return ResponseEntity.ok(screenService.getAllScreens());
-    }
-
-    @GetMapping("/{id}")
-    public ResponseEntity<ScreenResponseDTO> getScreenById(@PathVariable String id) {
-        return ResponseEntity.ok(screenService.getScreenById(id));
-    }
-
     @PutMapping("/{id}")
     public ResponseEntity<ScreenResponseDTO> updateScreen(@PathVariable String id, @RequestBody ScreenRequestDTO dto) {
         return ResponseEntity.ok(screenService.updateScreen(id, dto));
