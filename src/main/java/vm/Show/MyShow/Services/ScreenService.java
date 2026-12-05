@@ -56,6 +56,7 @@ public class ScreenService {
                 dto.getTotalColumns(),
                 dto.getDefaultPrice()
         );
+        screen.setSeatLayout(layout);
         Screen savedScreen = screenRepository.save(screen);
 
         return convertToDto(savedScreen);

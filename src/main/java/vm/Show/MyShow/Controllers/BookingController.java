@@ -12,6 +12,7 @@ import vm.Show.MyShow.DTO.ResponseDTOs.BookingResponseDTO;
 import vm.Show.MyShow.Services.BookingService;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/bookings")
@@ -35,36 +36,36 @@ public class BookingController {
 
 
     @PostMapping("/create")
-    public ResponseEntity<PaymentOrderDTO> createBooking(@RequestBody BookingRequestDTO bookingRequest) {
+    public ResponseEntity<?> createBooking(@RequestBody BookingRequestDTO bookingRequest) {
         try {
             PaymentOrderDTO response = bookingService.createBooking(bookingRequest);
             return ResponseEntity.ok(response);
         } catch (RazorpayException e) {
-            return ResponseEntity.internalServerError().build();
-        }
-        catch (RuntimeException e){
-            return ResponseEntity.badRequest().build();
+            return ResponseEntity.status(500).body(Map.of("message", "Razorpay error: " + e.getMessage()));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage() != null ? e.getMessage() : "Booking creation failed"));
         }
     }
+
     @PostMapping("/confirm")
-    public ResponseEntity<BookingResponseDTO> confirmBooking(@RequestBody PaymentVarificationDTO paymentDetails)  {
+    public ResponseEntity<?> confirmBooking(@RequestBody PaymentVarificationDTO paymentDetails) {
         try {
             BookingResponseDTO responseDTO = bookingService.confirmBooking(paymentDetails);
             return ResponseEntity.ok(responseDTO);
         } catch (RazorpayException e) {
-            return ResponseEntity.status(500).body(null);
-        }catch (RuntimeException e){
-            return ResponseEntity.status(400).body(null);
+            return ResponseEntity.status(500).body(Map.of("message", "Razorpay verification error: " + e.getMessage()));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage() != null ? e.getMessage() : "Booking confirmation failed"));
         }
     }
 
     @PutMapping("/cancel/{bookingId}")
-    public ResponseEntity<BookingResponseDTO> cancelBooking(@PathVariable String id) {
+    public ResponseEntity<?> cancelBooking(@PathVariable String bookingId) {
         try {
-            BookingResponseDTO cancelledBooking = bookingService.cancelBooking(id);
+            BookingResponseDTO cancelledBooking = bookingService.cancelBooking(bookingId);
             return ResponseEntity.ok(cancelledBooking);
         } catch (Exception e) {
-            return ResponseEntity.badRequest().build();
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage() != null ? e.getMessage() : "Cancellation failed"));
         }
     }
 }

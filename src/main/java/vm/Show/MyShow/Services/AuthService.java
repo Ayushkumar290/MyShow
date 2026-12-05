@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import vm.Show.MyShow.DTO.RequestDTOs.LoginRequestDTO;
 import vm.Show.MyShow.DTO.RequestDTOs.UserRequestDTO;
 import vm.Show.MyShow.DTO.ResponseDTOs.LoginResponseDTO;
+import vm.Show.MyShow.Enum.Roles;
 import vm.Show.MyShow.Models.RefreshToken;
 import vm.Show.MyShow.Models.Users;
 import vm.Show.MyShow.Repositories.RefreshTokenRepository;
@@ -18,6 +19,7 @@ import vm.Show.MyShow.Repositories.UserRepository;
 import vm.Show.MyShow.Security.jwtUtil;
 
 import java.util.Collection;
+import java.util.Set;
 
 @Service
 public class AuthService {
@@ -143,7 +145,10 @@ public class AuthService {
         Users user = new Users();
         user.setName(request.getName());
         user.setEmail(request.getEmail());
-        user.setRoles(request.getRoles());
+        Set<Roles> roles = (request.getRoles() != null && !request.getRoles().isEmpty())
+                ? request.getRoles()
+                : Set.of(Roles.USER);
+        user.setRoles(roles);
 
         // CRITICAL FIX: Hash the password before saving to the database
         user.setPassword(passwordEncoder.encode(request.getPassword()));

@@ -7,6 +7,6 @@ public class PaymentVarificationDTO{
     private String razorpayOrderId;
     private String razorpayPaymentId;
     private String razorpaySignature;
-    private String BookingId;
+    private String bookingId;
 
 }

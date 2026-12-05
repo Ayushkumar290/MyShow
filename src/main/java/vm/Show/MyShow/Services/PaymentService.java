@@ -24,7 +24,7 @@ public class PaymentService {
     public String createOrder(String bookingId,double amount) throws RazorpayException {
         JSONObject orderRequest = new JSONObject();
 
-        orderRequest.put("amount" ,amount*100);
+        orderRequest.put("amount", (int) Math.round(amount * 100));
         orderRequest.put("currency","INR");
         orderRequest.put("receipt",bookingId);
 

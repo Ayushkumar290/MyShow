@@ -27,6 +27,11 @@ public class ShowController {
         return ResponseEntity.ok(showService.getAllShow());
     }
 
+    @GetMapping("/movie/{movieId}")
+    public ResponseEntity<List<ShowResponseDTO>> getShowsByMovie(@PathVariable String movieId) {
+        return ResponseEntity.ok(showService.getShowsByMovieId(movieId));
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<ShowResponseDTO> getShowById(@PathVariable String id) {
         return ResponseEntity.ok(showService.getShowById(id));

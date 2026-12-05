@@ -12,6 +12,10 @@ import vm.Show.MyShow.DTO.ResponseDTOs.LoginResponseDTO;
 import vm.Show.MyShow.Security.jwtUtil;
 import vm.Show.MyShow.Services.AuthService;
 
+import vm.Show.MyShow.DTO.ResponseDTOs.UserResponseDTO;
+import vm.Show.MyShow.Models.Users;
+import vm.Show.MyShow.Services.UserService;
+
 import java.util.Map;
 
 
@@ -23,6 +27,8 @@ public class UserController {
     public jwtUtil jwtUtil;
     @Autowired
     public AuthService authService;
+    @Autowired
+    public UserService userService;
 
     // Access Token is short-lived and returned in JSON body (no cookie needed)
     private static final int ACCESS_TOKEN_DURATION_SECONDS = 60 * 60;        // 1 hour
@@ -176,6 +182,28 @@ public class UserController {
 
         }catch (RuntimeException e){
             return ResponseEntity.badRequest().body(e.getMessage());
+        }
+    }
+
+    /**
+     * Returns the authenticated user's own profile.
+     */
+    @GetMapping("/me")
+    public ResponseEntity<?> getMyProfile(@RequestHeader("Authorization") String authHeader) {
+        try {
+            String token = authHeader.substring(7);
+            String email = jwtUtil.extractUsername(token);
+            Users user = userService.getUserByEmail(email);
+
+            UserResponseDTO dto = new UserResponseDTO();
+            dto.setId(user.getId());
+            dto.setName(user.getName());
+            dto.setEmail(user.getEmail());
+            dto.setRole(user.getRoles());
+
+            return ResponseEntity.ok(dto);
+        } catch (RuntimeException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", e.getMessage()));
         }
     }
 }

@@ -71,38 +71,47 @@ public class BookingService {
         List<String> seatsToBook = bookingRequest.getSeatNumbers();
         String showId = bookingRequest.getShowId();
         String userId = getUserId();
+
         // Attempt to lock seats in Redis
-        boolean locked = seatLockRedisService.lockSeats(showId,seatsToBook,userId);
-        if(!locked){
-            throw new RuntimeException("One  or more seats are already booked or locked.");
+        boolean locked = seatLockRedisService.lockSeats(showId, seatsToBook, userId);
+        if (!locked) {
+            throw new RuntimeException("One or more seats are already booked or locked.");
         }
-        Show show = showRepository.findById(showId)
-                .orElseThrow(() -> new RuntimeException("Show not found"));
 
+        Booking savedBooking = null;
+        try {
+            Show show = showRepository.findById(showId)
+                    .orElseThrow(() -> new RuntimeException("Show not found"));
 
+            double totalAmount = calculateTotalAmount(show, seatsToBook);
 
-        Booking booking = new Booking();
-        booking.setUserId(userId);
-        booking.setShowId(showId);
-        booking.setSeatNumbers(seatsToBook);
-        booking.setStatus(BookingStatus.PENDING_PAYMENT);
-        booking.setBookingTime(Instant.now());
-        Booking savedBooking =  bookingRepository.save(booking);
+            Booking booking = new Booking();
+            booking.setUserId(userId);
+            booking.setShowId(showId);
+            booking.setSeatNumbers(seatsToBook);
+            booking.setStatus(BookingStatus.PENDING_PAYMENT);
+            booking.setBookingTime(Instant.now());
+            savedBooking = bookingRepository.save(booking);
 
-        double totalAmount = calculateTotalAmount(show, seatsToBook);
+            String orderId = paymentService.createOrder(savedBooking.getId(), totalAmount);
+            savedBooking.setRazorpayOrderId(orderId);
+            bookingRepository.save(savedBooking);
 
-        String OrderId =  paymentService.createOrder(savedBooking.getId(),totalAmount);
-        savedBooking.setRazorpayOrderId(OrderId);
-        bookingRepository.save(savedBooking);
-
-        PaymentOrderDTO response = new PaymentOrderDTO();
-        response.setBookingId(savedBooking.getId());
-        response.setRazorpayOrderId(OrderId);
-        response.setAmount(totalAmount);
-        response.setCurrency("INR");
-        return response;
-
-
+            PaymentOrderDTO response = new PaymentOrderDTO();
+            response.setBookingId(savedBooking.getId());
+            response.setRazorpayOrderId(orderId);
+            response.setAmount(totalAmount);
+            response.setCurrency("INR");
+            return response;
+        } catch (Exception e) {
+            // Release Redis locks immediately if booking/payment order creation fails
+            seatLockRedisService.unlockSeats(showId, seatsToBook, userId);
+            if (savedBooking != null) {
+                savedBooking.setStatus(BookingStatus.FAILED);
+                bookingRepository.save(savedBooking);
+            }
+            throw e;
+        }
     }
 
     private double calculateTotalAmount(Show show, List<String> seatsToBook) {

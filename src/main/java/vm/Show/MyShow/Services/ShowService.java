@@ -74,6 +74,11 @@ public class ShowService {
                 .map(this::convertToDTO)
                 .collect(Collectors.toList());
     }
+    public List<ShowResponseDTO> getShowsByMovieId(String movieId) {
+        return showRepository.findByMovieId(movieId).stream()
+                .map(this::convertToDTO)
+                .collect(Collectors.toList());
+    }
     public ShowResponseDTO getShowById(String id) {
         Show show = showRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Show not found"));

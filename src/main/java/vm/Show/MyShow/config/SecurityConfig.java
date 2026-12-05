@@ -36,8 +36,8 @@ public class SecurityConfig {
                         // 🔑 CRITICAL FIX: Allow all OPTIONS (CORS Preflight) requests
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
-                        // Public GET requests for movies
-                        .requestMatchers(HttpMethod.GET, "/api/movies/**", "/api/shows/**").permitAll()
+                        // Public GET requests for movies and shows (including filter by movieId)
+                        .requestMatchers(HttpMethod.GET, "/api/movies/**", "/api/show/**").permitAll()
 
                         // PUBLIC: login, signup, refresh, and payment webhooks
                         .requestMatchers(
